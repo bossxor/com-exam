@@ -206,6 +206,16 @@
     larger.disabled = zoom >= 400;
   }
 
+  function fitOpenedFigure() {
+    const width = figureStage.clientWidth;
+    if (viewer.open && width > 0 && figureContent.style.width !== width + "px") {
+      figureContent.style.width = width + "px";
+    }
+  }
+
+  if (typeof ResizeObserver === "function") new ResizeObserver(fitOpenedFigure).observe(figureStage);
+  else window.addEventListener("resize", fitOpenedFigure);
+
   function openFigures(scope, selected) {
     const figures = selected ? [selected] :
       [...scope.querySelectorAll(".visual")].filter(item => item.querySelector("img,table"));
@@ -222,7 +232,7 @@
     }));
     setZoom(100);
     viewer.showModal();
-    figureContent.style.width = figureStage.clientWidth + "px";
+    fitOpenedFigure();
     figureStage.scrollTo(0, 0);
   }
 
@@ -313,16 +323,27 @@
     Core.addSession(record, { at, mode: cur.mode, bankIds: [...new Set(questions.map(q => q.bankId))],
       scores: Core.SUBJECTS.map((_, i) => grade.perSubject.find(row => row.subject === i)?.score ?? null),
       counts: Core.SUBJECTS.map((_, i) => grade.perSubject.find(row => row.subject === i)?.total ?? 0), passed: grade.passed });
-    result = { ...grade, cur, questions, wrong: questions.filter((q, i) => cur.answers[i] !== q.answer) };
+    const incorrect = questions.filter((q, i) => cur.answers[i] != null && cur.answers[i] !== q.answer);
+    const unanswered = questions.filter((_, i) => cur.answers[i] == null);
+    const wrong = questions.filter((q, i) => cur.answers[i] !== q.answer);
+    result = { ...grade, cur, questions, wrong, incorrect, unanswered };
     record.current = null;
     save();
     showResult();
   }
 
   function showResult(wrongOnly = false) {
-    const { cur, questions, wrong, average, passed, perSubject } = result;
+    const { cur, questions, wrong, incorrect, unanswered, average, passed, perSubject } = result;
+    const exam = cur.mode === "exam";
+    const retryActions = !exam
+      ? (wrong.length ? button("틀린 문제 다시 풀기", "retry", 'class="primary"') : "")
+      : (incorrect.length && unanswered.length ? button("오답·미응답 다시 풀기", "retry", 'class="primary"') : "") +
+        (incorrect.length ? button("오답만 다시 풀기", "retry-incorrect", unanswered.length ? "" : 'class="primary"') : "") +
+        (unanswered.length ? button("미응답만 다시 풀기", "retry-unanswered", incorrect.length ? "" : 'class="primary"') : "");
+    const tally = exam ? "오답 " + incorrect.length + "개 · 미응답 " + unanswered.length +
+      "개" : "이번에 틀린 문제 " + wrong.length + "개";
     const review = cur.mode === "exam" ? '<section class="card"><h2>문항별 해설</h2><label><input type="checkbox" id="wrong-only"' +
-      (wrongOnly ? " checked" : "") + '> 틀린 것만 보기</label>' + questions.map((q, i) => {
+      (wrongOnly ? " checked" : "") + '> 오답·미응답만 보기</label>' + questions.map((q, i) => {
         const answer = cur.answers[i];
         if (wrongOnly && q.answer === answer) return "";
         return '<details><summary>' + (i + 1) + '. ' + escape(q.text) + '</summary>' + visual(q) + zoomButton(q, true) +
@@ -338,8 +359,8 @@
       perSubject.map(row => '<tr><th scope="row">' + Core.SUBJECTS[row.subject] + '</th><td>' +
         row.correct + '/' + row.total + '</td><td><strong>' + row.score + '점</strong>' +
         (row.score < 40 ? '<small class="fail">과락</small>' : '') + '</td></tr>').join("") + '</tbody></table>' +
-      '<p>이번에 틀린 문제 ' + wrong.length + '개</p><div class="actions">' +
-      (wrong.length ? button("틀린 문제 다시 풀기", "retry", 'class="primary"') : "") + button("홈", "back") + '</div></section>' + review);
+      '<p>' + tally + '</p><div class="actions result-actions">' +
+      retryActions + button("홈", "back") + '</div></section>' + review);
   }
 
   window.appBack = () => {
@@ -388,6 +409,8 @@
         break;
       }
       case "retry": start(result.cur.guide ? "guide" : result.cur.mode, result.wrong); break;
+      case "retry-incorrect": start("exam", result.incorrect); break;
+      case "retry-unanswered": start("exam", result.unanswered); break;
     }
   });
   root.addEventListener("submit", event => {

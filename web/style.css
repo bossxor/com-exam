@@ -80,6 +80,7 @@ button:disabled { opacity: .5; cursor: default }
 .verdict { margin: 0 0 .35rem; font-weight: 800 }
 .dock { position: sticky; bottom: 0; z-index: 1; margin: 1rem -1rem 0; padding: .55rem 1rem; background: var(--paper); border-top: 1px solid var(--line) }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap }
+.result-actions button { min-width: 0; max-width: 100%; overflow-wrap: anywhere }
 .dock .actions { flex-wrap: nowrap }
 .dock button { flex: 1; padding-inline: .35rem }
 details { border-bottom: 1px solid var(--line) }

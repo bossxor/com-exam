@@ -26,7 +26,15 @@
     storage = undefined;
     storageStatus.hidden = false;
   }
-  const record = Core.loadRecord({ getItem: () => savedSnapshot });
+  const existing = Core.loadRecord({ getItem: () => savedSnapshot }, null);
+  const record = existing ?? Core.emptyRecord();
+  if (savedSnapshot != null && !existing) {
+    // Never replace unreadable bytes or records from a newer app version.
+    // Keep practice usable without writing back to this store.
+    storage = undefined;
+    storageStatus.hidden = false;
+    storageStatus.textContent = "기존 기록 형식을 읽을 수 없어 원본을 보관했습니다. 이번 풀이는 임시로만 진행하며 창을 닫으면 사라집니다.";
+  }
   let damagedCurrent = record.current != null && !Core.isValidCurrent(record.current);
   let pool = [];
   let byId = new Map();

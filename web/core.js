@@ -183,14 +183,18 @@ const Core = (() => {
 
   const emptyRecord = () => ({ version: 1, q: {}, sessions: [], current: null });
 
-  function loadRecord(storage) {
+  function isRecord(rec) {
+    return rec?.version === 1 && rec.q && typeof rec.q === "object" && !Array.isArray(rec.q) && Array.isArray(rec.sessions);
+  }
+
+  function loadRecord(storage, fallback = emptyRecord()) {
     try {
       const rec = JSON.parse(storage.getItem(KEY));
-      if (rec?.version === 1 && rec.q && typeof rec.q === "object" && !Array.isArray(rec.q) && Array.isArray(rec.sessions)) return rec;
+      if (isRecord(rec)) return rec;
     } catch {
       // Storage can be disabled or contain damaged JSON.
     }
-    return emptyRecord();
+    return fallback;
   }
 
   function saveRecord(storage, rec) {

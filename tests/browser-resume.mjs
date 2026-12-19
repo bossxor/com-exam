@@ -106,7 +106,10 @@ try {
 
   const shared = await browser.newContext();
   const olderTab = await shared.newPage();
-  await olderTab.clock.install();
+  // Pin the old clock while tab two explicitly replaces the attempt. Slow
+  // catalog loading must not create a genuine, different save conflict first.
+  await olderTab.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await olderTab.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await olderTab.goto(url);
   await olderTab.locator("#round").selectOption("ai-01");
   await olderTab.locator('input[name="mode"][value="exam"]').check();

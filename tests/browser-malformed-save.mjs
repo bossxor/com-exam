@@ -75,6 +75,15 @@ try {
   assert.deepEqual(record.q,stats);
   assert.deepEqual(record.sessions,history);
   assert.match(record.current.ids[0],/^ai-02-/);
+  for (const prior of ['{"version":1,"q":', JSON.stringify({version:2,q:stats,sessions:history})]) {
+    await page.evaluate(v=>localStorage.setItem("com1.v1",v),prior);
+    await page.reload();
+    await page.getByRole("button",{name:"풀이 시작"}).click();
+    await page.locator("h1.question").waitFor();
+    await page.locator('[data-action="choice"]').first().click();
+    assert.equal(await snapshot(),prior,"unreadable or newer-format records must survive temporary practice");
+    assert.match(await page.locator("#storage-status").innerText(),/임시/);
+  }
   console.log("PASS malformed saved session keeps raw data until explicit replacement, preserves history/statistics, and permits first usable question");
 } finally {
   await browser.close();

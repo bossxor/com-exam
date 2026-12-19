@@ -404,14 +404,27 @@
       root.querySelector("#wrong-only").focus();
     }
   });
+  let shortcutChoice = null;
   document.addEventListener("keydown", event => {
     if (viewer.open || page !== "question" || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
     if (/^[1-4]$/.test(event.key)) {
       event.preventDefault();
-      root.querySelector('[data-action="choice"][data-index="' + (Number(event.key) - 1) + '"]')?.click();
-    } else if (event.key === "Enter" && !event.target.closest("button,summary,input")) {
+      const choice = root.querySelector('[data-action="choice"][data-index="' + (Number(event.key) - 1) + '"]');
+      if (!choice || choice.disabled) return;
+      choice.click();
+      const focused = document.activeElement;
+      if (current()?.mode === "exam" && focused?.matches('[data-action="choice"][aria-pressed="true"]')) {
+        shortcutChoice = focused;
+        focused.addEventListener("blur", () => {
+          if (shortcutChoice === focused) shortcutChoice = null;
+        }, { once: true });
+      }
+    } else if (event.key === "Enter") {
+      const next = root.querySelector('[data-action="next"]');
+      const followsDigit = event.target === shortcutChoice;
+      if ((!followsDigit && event.target.closest("button,summary,input")) || !next || next.disabled) return;
       event.preventDefault();
-      root.querySelector('[data-action="next"]')?.click();
+      next.click();
     }
   });
   function pauseAndSave() {

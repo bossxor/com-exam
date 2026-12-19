@@ -17,8 +17,16 @@
   };
   const modeKey = cur => cur.mode === "exam" ? "exam" : cur.guide ? "guide" : "study";
   let storage;
-  try { storage = window.localStorage; } catch { storageStatus.hidden = false; }
-  const record = Core.loadRecord(storage);
+  let savedSnapshot;
+  let storageConflict = false;
+  try {
+    storage = window.localStorage;
+    savedSnapshot = storage.getItem(Core.RECORD_KEY);
+  } catch {
+    storage = undefined;
+    storageStatus.hidden = false;
+  }
+  const record = Core.loadRecord({ getItem: () => savedSnapshot });
   let pool = [];
   let byId = new Map();
   let page = "";
@@ -33,7 +41,41 @@
   const button = (label, action, attrs = "") => '<button type="button" data-action="' + action + '" ' + attrs + ">" + label + "</button>";
   const current = () => record.current;
   const question = () => byId.get(current()?.ids[current()?.idx]);
-  const save = () => { storageStatus.hidden = Core.saveRecord(storage, record); };
+  function showStorageConflict() {
+    if (storageConflict) return;
+    storageConflict = true;
+    clearInterval(timer);
+    timerMark = null;
+    storageStatus.textContent = "다른 탭에서 기록이 변경되어 이 탭에서는 저장을 멈췄습니다. 최신 기록은 '다시 열기'로 확인할 수 있습니다. ";
+    const reload = document.createElement("button");
+    reload.type = "button";
+    reload.textContent = "다시 열기";
+    reload.addEventListener("click", () => window.location.reload());
+    storageStatus.append(reload);
+    storageStatus.hidden = false;
+  }
+
+  function matchesSavedSnapshot() {
+    if (storageConflict) return false;
+    try {
+      if (storage && savedSnapshot !== undefined && storage.getItem(Core.RECORD_KEY) !== savedSnapshot) {
+        showStorageConflict();
+        return false;
+      }
+    } catch {
+      // Keep the session usable in memory if storage later becomes unavailable.
+      storage = undefined;
+      storageStatus.hidden = false;
+    }
+    return true;
+  }
+
+  function save() {
+    if (!matchesSavedSnapshot()) return;
+    const snapshot = JSON.stringify(record);
+    storageStatus.hidden = Core.saveRecord(storage, record);
+    if (storageStatus.hidden) savedSnapshot = snapshot;
+  }
   const sessionAvailable = () => current()?.ids.every(id => byId.has(id));
   const clock = seconds => [Math.floor(seconds / 60), seconds % 60].map(x => String(x).padStart(2, "0")).join(":");
   const bankTitle = id => banks.find(bank => bank.id === id)?.title ?? id;
@@ -95,7 +137,9 @@
   }
 
   function start(key, questions) {
-    if (!questions.length || (current() && !confirm("이어서 풀 수 있는 세트가 있습니다. 새 세트를 시작할까요?"))) return;
+    if (!matchesSavedSnapshot() || !questions.length ||
+      (current() && !confirm("이어서 풀 수 있는 세트가 있습니다. 새 세트를 시작할까요?")) ||
+      !matchesSavedSnapshot()) return;
     record.current = Core.newSession(key === "exam" ? "exam" : "study", questions, Date.now());
     if (key === "guide") record.current.guide = true;
     save();
@@ -116,7 +160,7 @@
   }
 
   function resume() {
-    if (!sessionAvailable()) return;
+    if (!matchesSavedSnapshot() || !sessionAvailable()) return;
     clearInterval(timer);
     const cur = current();
     if (cur.mode === "exam") {
@@ -250,6 +294,7 @@
   }
 
   function finish() {
+    if (!matchesSavedSnapshot()) return;
     clearInterval(timer);
     timerMark = null;
     const cur = current();
@@ -307,7 +352,7 @@
       return;
     }
     const target = event.target.closest("[data-action]");
-    if (!target) return;
+    if (!target || !matchesSavedSnapshot()) return;
     if (page === "question" && current()?.mode === "exam") {
       if (updateExamClock()) save();
       if (!current().secondsLeft) return finish();
@@ -367,14 +412,14 @@
     }
   });
   function pauseAndSave() {
-    if (page !== "question") return;
+    if (page !== "question" || !matchesSavedSnapshot()) return;
     updateExamClock();
     timerMark = null;
     save();
   }
 
   function resumeClock() {
-    if (page === "question" && current()?.mode === "exam" && !document.hidden && timerMark === null) {
+    if (!storageConflict && page === "question" && current()?.mode === "exam" && !document.hidden && timerMark === null) {
       if (!current().secondsLeft) finish();
       else timerMark = performance.now();
     }
@@ -383,6 +428,11 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pauseAndSave();
     else resumeClock();
+  });
+  window.addEventListener("storage", event => {
+    if (event.storageArea === storage && (event.key === Core.RECORD_KEY || event.key === null)) {
+      matchesSavedSnapshot();
+    }
   });
   window.addEventListener("pagehide", pauseAndSave);
   window.addEventListener("pageshow", resumeClock);

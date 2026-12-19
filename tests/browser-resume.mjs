@@ -17,8 +17,9 @@ const server = createServer(async (req, res) => {
   if (blocked && /^data\/ai/.test(path)) return res.writeHead(503).end();
   const mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
   try {
-    const asset = path === "app.js" && process.env.CBT_TEST_APP
-      ? process.env.CBT_TEST_APP : fileURLToPath(new URL(path, web));
+    const override = path === "app.js" ? process.env.CBT_TEST_APP
+      : path === "core.js" ? process.env.CBT_TEST_CORE : undefined;
+    const asset = override || fileURLToPath(new URL(path, web));
     res.writeHead(200, { "Content-Type": mime, "Cache-Control": "no-store" }).end(await readFile(asset));
   } catch {
     res.writeHead(404).end();
@@ -89,6 +90,34 @@ try {
   assert.equal(record.current, null);
   assert.equal(record.sessions.length, 1);
   console.log("PASS: foreground delay, background pause, tab reopen and score once");
+  await exam.close();
+
+  const shared = await browser.newContext();
+  const olderTab = await shared.newPage();
+  await olderTab.clock.install();
+  await olderTab.goto(url);
+  await olderTab.locator("#round").selectOption("ai-01");
+  await olderTab.locator('input[name="mode"][value="exam"]').check();
+  await olderTab.getByRole("button", { name: "풀이 시작" }).click();
+  const newerTab = await shared.newPage();
+  await newerTab.goto(url);
+  await newerTab.locator("#round").selectOption("ai-02");
+  newerTab.once("dialog", dialog => dialog.accept());
+  await newerTab.getByRole("button", { name: "풀이 시작" }).click();
+  const newest = (await storage(newerTab)).current;
+  assert.equal(newest.ids[0], "ai-02-1");
+
+  await olderTab.clock.fastForward(15000);
+  await olderTab.locator('[data-action="choice"]').first().click();
+  const noticeWasVisible = await olderTab.getByRole("button", { name: "다시 열기" }).isVisible();
+  await olderTab.close();
+  assert.deepEqual((await storage(newerTab)).current, newest,
+    "old tab's timer/answer/close must not overwrite the newer attempt");
+  assert.equal(noticeWasVisible, true);
+  await newerTab.reload();
+  await newerTab.getByRole("button", { name: "이어서 풀기" }).click();
+  assert.equal((await storage(newerTab)).current.ids[0], "ai-02-1");
+  console.log("PASS: older timer, answer and tab close cannot overwrite newer deliberate replacement");
 } finally {
   await browser.close();
   server.close();

@@ -197,7 +197,7 @@ const Core = (() => {
     rec.sessions.splice(50);
   }
 
-  return { SUBJECTS, TOPICS, VISUAL_TAGS, validateBank, buildPool, selectQuestions, isInWrongNote,
+  return { RECORD_KEY: KEY, SUBJECTS, TOPICS, VISUAL_TAGS, validateBank, buildPool, selectQuestions, isInWrongNote,
     applyAnswer, score, topicStats, newSession, answer, restoreCurrent, emptyRecord, loadRecord, saveRecord, addSession };
 })();
 

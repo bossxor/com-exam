@@ -297,6 +297,9 @@
     if (!matchesSavedSnapshot()) return;
     clearInterval(timer);
     timerMark = null;
+    // Time can expire with the question's figure viewer open. Close it
+    // before changing views so the result heading can receive focus.
+    if (viewer.open) viewer.close();
     const cur = current();
     const questions = cur.ids.map(id => byId.get(id));
     const at = Date.now();

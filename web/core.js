@@ -151,6 +151,16 @@ const Core = (() => {
       idx: 0, secondsLeft: mode === "exam" ? 3600 : null, startedAt: now };
   }
 
+  function isValidCurrent(cur) {
+    if (!cur || (cur.mode !== "study" && cur.mode !== "exam")) return false;
+    if (!Array.isArray(cur.ids) || !cur.ids.length || cur.ids.some(id => typeof id !== "string" || !id)) return false;
+    if (!Array.isArray(cur.answers) || cur.answers.length !== cur.ids.length ||
+        cur.answers.some(answer => answer !== null && ![0, 1, 2, 3].includes(answer))) return false;
+    if (!Number.isInteger(cur.idx) || cur.idx < 0 || cur.idx >= cur.ids.length) return false;
+    return cur.mode !== "exam" || (Number.isSafeInteger(cur.secondsLeft) && cur.secondsLeft >= 0 &&
+      (cur.remainingMs === undefined || (Number.isFinite(cur.remainingMs) && cur.remainingMs >= 0)));
+  }
+
   function answer(cur, choice) {
     if (cur.mode === "study" && cur.answers[cur.idx] != null) return false;
     cur.answers[cur.idx] = choice;
@@ -198,7 +208,7 @@ const Core = (() => {
   }
 
   return { RECORD_KEY: KEY, SUBJECTS, TOPICS, VISUAL_TAGS, validateBank, buildPool, selectQuestions, isInWrongNote,
-    applyAnswer, score, topicStats, newSession, answer, restoreCurrent, emptyRecord, loadRecord, saveRecord, addSession };
+    applyAnswer, score, topicStats, newSession, isValidCurrent, answer, restoreCurrent, emptyRecord, loadRecord, saveRecord, addSession };
 })();
 
 if (typeof module !== "undefined") module.exports = Core;

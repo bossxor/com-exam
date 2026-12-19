@@ -27,6 +27,7 @@
     storageStatus.hidden = false;
   }
   const record = Core.loadRecord({ getItem: () => savedSnapshot });
+  let damagedCurrent = record.current != null && !Core.isValidCurrent(record.current);
   let pool = [];
   let byId = new Map();
   let page = "";
@@ -39,7 +40,7 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[ch]);
   const button = (label, action, attrs = "") => '<button type="button" data-action="' + action + '" ' + attrs + ">" + label + "</button>";
-  const current = () => record.current;
+  const current = () => damagedCurrent ? null : record.current;
   const question = () => byId.get(current()?.ids[current()?.idx]);
   function showStorageConflict() {
     if (storageConflict) return;
@@ -118,7 +119,8 @@
       '</strong><span>' + escape(modes[modeKey(cur)][0]) + ' · ' + (cur.idx + 1) + ' / ' + cur.ids.length +
       '문항</span></div>' + button("이어서 풀기", "resume") + '</section>' :
       cur ? '<section class="resume"><p role="status">이어 풀기에 필요한 문제 데이터를 불러오지 못했습니다. 기존 진행은 보관 중입니다.</p>' +
-        button("다시 불러오기", "reload") + '</section>' : "";
+        button("다시 불러오기", "reload") + '</section>' :
+      damagedCurrent ? '<section class="resume"><p role="status">저장된 풀이 진행을 열 수 없습니다. 새로 시작하더라도 이전 채점 기록은 유지됩니다.</p></section>' : "";
     const mixedCount = [0, 1, 2].reduce((total, subject) =>
       total + Math.min(20, pool.filter(q => q.subject === subject).length), 0);
     const mix = pool.some(q => q.source !== "ai") ? "전체 섞어서 (기출·참고 중심)" : "전체 AI 문제 섞어서";
@@ -137,9 +139,11 @@
   }
 
   function start(key, questions) {
-    if (!matchesSavedSnapshot() || !questions.length ||
-      (current() && !confirm("이어서 풀 수 있는 세트가 있습니다. 새 세트를 시작할까요?")) ||
-      !matchesSavedSnapshot()) return;
+    if (!matchesSavedSnapshot() || !questions.length) return;
+    if (damagedCurrent && !confirm("열 수 없는 기존 풀이 진행을 새 세트로 바꿀까요? 이전 채점 기록은 유지됩니다.")) return;
+    if (current() && !confirm("이어서 풀 수 있는 세트가 있습니다. 새 세트를 시작할까요?")) return;
+    if (!matchesSavedSnapshot()) return;
+    damagedCurrent = false;
     record.current = Core.newSession(key === "exam" ? "exam" : "study", questions, Date.now());
     if (key === "guide") record.current.guide = true;
     save();

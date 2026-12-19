@@ -140,3 +140,15 @@ test("mixed practice fills shortages without duplicates", () => {
   const standardOnly = pool.map(q => ({ ...q, source: "ref" }));
   assert.equal(core.selectQuestions(standardOnly, opts, core.emptyRecord()).length, 60);
 });
+
+
+test("saved session shape accepts prior formats and rejects damaged progress", () => {
+  const study = core.newSession("study", [{id: "ai-01-1"}], 1);
+  const exam = core.newSession("exam", [{id: "ai-01-1"}, {id: "ai-01-2"}], 1);
+  assert.equal(core.isValidCurrent(study), true);
+  assert.equal(core.isValidCurrent({...exam, secondsLeft: 0, remainingMs: 0}), true);
+  for (const bad of [{mode:"exam",idx:0}, {...study, ids:[]}, {...exam, idx:2}, {...exam, answers:[0]},
+    {...exam, answers:[null,"1"]}, {...exam, secondsLeft:null}, {...exam, remainingMs:-1}]) {
+    assert.equal(core.isValidCurrent(bad), false);
+  }
+});

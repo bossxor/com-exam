@@ -46,8 +46,8 @@ button:disabled { opacity: .5; cursor: default }
 .mode strong { display: block; font-weight: 600 }
 .mode input { flex-shrink: 0; margin: .22rem 0 0; width: 18px; height: 18px; accent-color: var(--brand) }
 .start-line, .exam-line, .question-index, .score-line { display: flex; align-items: center; justify-content: space-between; gap: .65rem }
-.start-line { margin-top: 1rem; color: var(--muted) }
-.start-line .primary { min-width: 8rem }
+.start-line { flex-wrap: wrap; margin-top: 1rem; color: var(--muted) }
+.start-line .primary { min-width: min(8rem, 100%); max-width: 100% }
 .exam-line { align-items: flex-start; padding-bottom: .45rem; border-bottom: 2px solid var(--ink) }
 .subject { font-size: 1.35rem; font-weight: 800 }
 .paper-source { overflow-wrap: anywhere }
@@ -146,11 +146,11 @@ th, td { border: 1px solid var(--line); padding: .3rem .45rem; text-align: left 
 .setup-illustration i::before { content: ""; position: absolute; left: -9px; bottom: -1px; width: 4px; height: 4px; border: 1px solid currentColor; border-radius: 50% }
 .zoom-button { margin: .35rem 0 .55rem; color: var(--brand) }
 .visual img { cursor: zoom-in }
-#figure-viewer { width: min(94vw, 780px); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink) }
+#figure-viewer { width: min(94vw, 780px); max-width: calc(100vw - 16px); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink) }
 #figure-viewer::backdrop { background: rgb(24 26 36 / 70%) }
 .viewer-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; padding: .55rem .75rem; border-bottom: 1px solid var(--line) }
 .viewer-toolbar h2 { font-size: 1rem }
-.viewer-controls { display: flex; align-items: center; gap: .35rem }
+.viewer-controls { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: .35rem }
 .viewer-controls button { min-width: 44px; padding-inline: .45rem }
 .viewer-controls output { min-width: 3.25rem; text-align: center; font-variant-numeric: tabular-nums }
 .figure-stage { height: min(65vh, 560px); overflow: auto; background: white }

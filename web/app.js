@@ -30,6 +30,7 @@
   let damagedCurrent = record.current != null && !Core.isValidCurrent(record.current);
   let pool = [];
   let byId = new Map();
+  let incompleteCatalog = false;
   let page = "";
   let timer;
   let timerMark = null;
@@ -121,11 +122,17 @@
       cur ? '<section class="resume"><p role="status">이어 풀기에 필요한 문제 데이터를 불러오지 못했습니다. 기존 진행은 보관 중입니다.</p>' +
         button("다시 불러오기", "reload") + '</section>' :
       damagedCurrent ? '<section class="resume"><p role="status">저장된 풀이 진행을 열 수 없습니다. 새로 시작하더라도 이전 채점 기록은 유지됩니다.</p></section>' : "";
+    // A missing resume bank already has its own recovery notice and action.
+    const catalogNotice = cur && !item ? "" : !pool.length || incompleteCatalog
+      ? '<section class="resume"><p role="status">' + (pool.length
+        ? "일부 문제집을 불러오지 못했습니다. 열린 문제집은 풀 수 있습니다."
+        : "문제집을 불러오지 못했습니다.") + '</p>' +
+        button("다시 불러오기", "reload") + '</section>' : "";
     const mixedCount = [0, 1, 2].reduce((total, subject) =>
       total + Math.min(20, pool.filter(q => q.subject === subject).length), 0);
     const mix = pool.some(q => q.source !== "ai") ? "전체 섞어서 (기출·참고 중심)" : "전체 AI 문제 섞어서";
-    render("home", '<section class="setup"><h1 tabindex="-1">연습 시작</h1><span class="setup-illustration" aria-hidden="true"><i></i><i></i><i></i></span>' + resume +
-      (!pool.length ? '<p>문제 데이터를 찾을 수 없습니다.</p>' :
+    render("home", '<section class="setup"><h1 tabindex="-1">연습 시작</h1><span class="setup-illustration" aria-hidden="true"><i></i><i></i><i></i></span>' + resume + catalogNotice +
+      (!pool.length ? "" :
         '<form id="setup-form"><label class="field-label" for="round">문제집</label>' +
         '<select id="round" name="round"><option value="all" data-count="' + mixedCount + '">' + mix + '</option>' + options + '</select>' +
         '<fieldset class="mode-list"><legend>풀이 방식</legend>' +
@@ -481,14 +488,21 @@
   window.addEventListener("pageshow", resumeClock);
 
   async function load() {
-    for (const name of window.BANK_FILES ?? []) {
-      if (!/^[\w-]+\.js$/.test(name)) continue;
+    const files = Array.isArray(window.BANK_FILES) ? window.BANK_FILES : [];
+    incompleteCatalog = files.length === 0;
+    for (const name of files) {
+      if (typeof name !== "string" || !/^[\w-]+\.js$/.test(name)) {
+        incompleteCatalog = true;
+        continue;
+      }
+      const before = banks.length;
       await new Promise(resolve => {
         const script = document.createElement("script");
         script.src = "data/" + name;
         script.onload = script.onerror = resolve;
         document.head.append(script);
       });
+      if (banks.length === before) incompleteCatalog = true;
     }
     pool = Core.buildPool(banks);
     byId = new Map(pool.map(q => [q.id, q]));

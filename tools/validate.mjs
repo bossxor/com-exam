@@ -8,6 +8,8 @@ const names = readdirSync(dir).filter(name => name.endsWith(".js")).sort();
 const bankNames = names.filter(name => name !== "index.js");
 const ids = new Set();
 const texts = new Map();
+// Published spreadsheet drill banks are intentionally single-subject.
+const practiceSubjects = new Map([["ai-xl-01", 1], ["ai-xl-02", 1], ["ai-xl-03", 1]]);
 
 function fail(label, message) {
   console.error(label + ": " + message);
@@ -31,7 +33,7 @@ if (names.includes("index.js")) {
   const { window } = readScript("index.js", { window: {} });
   if (window && !Array.isArray(window.BANK_FILES)) fail("index.js", "expected BANK_FILES array");
   for (const name of window?.BANK_FILES ?? []) {
-    if (!bankNames.includes(name)) console.warn("Missing listed bank: " + name);
+    if (!bankNames.includes(name)) fail("index.js", "missing listed bank: " + name);
   }
 }
 
@@ -66,8 +68,12 @@ for (const name of bankNames) {
     }
   }
   console.log(label + " " + counts.join("/"));
-  if (bank.questions.length === 60 && counts.some(count => count !== 20)) {
-    console.warn(label + ": expected 20 questions per subject");
+  if (practiceSubjects.has(label)) {
+    if (counts[practiceSubjects.get(label)] !== bank.questions.length) {
+      fail(label, "subject practice bank contains another subject");
+    }
+  } else if (bank.questions.length === 60 && counts.some(count => count !== 20)) {
+    fail(label, "mock exam bank requires 20 questions per subject");
   }
 }
 console.log("Banks: " + bankNames.length);

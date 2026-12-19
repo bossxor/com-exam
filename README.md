@@ -4,8 +4,8 @@
 
 ## 실행
 
-- PC 로컬: `serve.cmd` 실행 후 [localhost:8080](http://localhost:8080) 접속.
-- 웹: [GitHub Pages](https://bossxor.github.io/com-exam/)에서 AI 문제집으로 연습.
+- 웹: 설치 없이 [GitHub Pages](https://bossxor.github.io/com-exam/)에서 AI 문제집으로 연습.
+- PC 로컬: Windows용 Python 3과 `py` 런처 설치 후 `serve.cmd`를 실행하고 [localhost:8080](http://localhost:8080)에 접속.
 - Android: 로컬에서 빌드한 APK를 기기에 설치.
 
 ## 문제집 추가
@@ -14,4 +14,4 @@
 
 기출과 참고 사이트 문항의 저작권은 각 권리자에게 있다.
 원본 PDF, 변환 파일, 이미지는 로컬에서 개인 학습에 사용한다.
-공개 저장소에는 AI 문제집만 올린다.
+공개 저장소에는 AI 문제집만 올린다. 로컬 전용 문제집은 사용자가 자신의 `web/data/index.js`에 파일명을 추가해야 목록에 표시된다. 공개 커밋에는 해당 파일이나 목록 변경을 넣지 않는다.

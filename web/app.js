@@ -23,6 +23,7 @@
   let byId = new Map();
   let page = "";
   let timer;
+  let timerMark = null;
   let prior;
   let result;
 
@@ -33,6 +34,7 @@
   const current = () => record.current;
   const question = () => byId.get(current()?.ids[current()?.idx]);
   const save = () => { storageStatus.hidden = Core.saveRecord(storage, record); };
+  const sessionAvailable = () => current()?.ids.every(id => byId.has(id));
   const clock = seconds => [Math.floor(seconds / 60), seconds % 60].map(x => String(x).padStart(2, "0")).join(":");
   const bankTitle = id => banks.find(bank => bank.id === id)?.title ?? id;
 
@@ -56,6 +58,7 @@
 
   function home() {
     clearInterval(timer);
+    timerMark = null;
     const cur = current();
     const groups = new Map();
     const sourceLabels = { kcci: "기출", "kcci-old": "구 기출", ref: "참고 문제", ai: "AI 문제" };
@@ -68,10 +71,12 @@
     }
     const options = [...groups].map(([label, rounds]) =>
       '<optgroup label="' + escape(label) + '">' + rounds.join("") + '</optgroup>').join("");
-    const item = cur && question();
+    const item = cur && sessionAvailable() && question();
     const resume = item ? '<section class="resume"><div><strong>' + escape(item.bankTitle) +
       '</strong><span>' + escape(modes[modeKey(cur)][0]) + ' · ' + (cur.idx + 1) + ' / ' + cur.ids.length +
-      '문항</span></div>' + button("이어서 풀기", "resume") + '</section>' : "";
+      '문항</span></div>' + button("이어서 풀기", "resume") + '</section>' :
+      cur ? '<section class="resume"><p role="status">이어 풀기에 필요한 문제 데이터를 불러오지 못했습니다. 기존 진행은 보관 중입니다.</p>' +
+        button("다시 불러오기", "reload") + '</section>' : "";
     const mixedCount = [0, 1, 2].reduce((total, subject) =>
       total + Math.min(20, pool.filter(q => q.subject === subject).length), 0);
     const mix = pool.some(q => q.source !== "ai") ? "전체 섞어서 (기출·참고 중심)" : "전체 AI 문제 섞어서";
@@ -97,20 +102,39 @@
     resume();
   }
 
+  function updateExamClock() {
+    const cur = current();
+    if (timerMark === null || cur?.mode !== "exam") return false;
+    const now = performance.now();
+    const before = cur.secondsLeft;
+    cur.remainingMs = Math.max(0, cur.remainingMs - Math.max(0, now - timerMark));
+    cur.secondsLeft = Math.ceil(cur.remainingMs / 1000);
+    timerMark = now;
+    const counter = root.querySelector("#timer");
+    if (counter) counter.textContent = clock(cur.secondsLeft);
+    return before !== cur.secondsLeft && Math.floor(before / 10) !== Math.floor(cur.secondsLeft / 10);
+  }
+
   function resume() {
-    if (!current()) return;
-    showQuestion(true);
+    if (!sessionAvailable()) return;
     clearInterval(timer);
-    if (current().mode === "exam") {
-      if (!current().secondsLeft) return finish();
+    const cur = current();
+    if (cur.mode === "exam") {
+      const maxMs = Math.max(0, cur.secondsLeft * 1000);
+      cur.remainingMs = Number.isFinite(cur.remainingMs)
+        ? Math.max(0, Math.min(maxMs, cur.remainingMs)) : maxMs;
+      cur.secondsLeft = Math.ceil(cur.remainingMs / 1000);
+      if (!cur.secondsLeft) return finish();
+    }
+    showQuestion(true);
+    if (cur.mode === "exam") {
+      timerMark = document.hidden ? null : performance.now();
       timer = setInterval(() => {
-        const cur = current();
-        if (document.hidden) return;
-        cur.secondsLeft--;
+        if (document.hidden || timerMark === null) return;
+        const persist = updateExamClock();
         if (cur.secondsLeft <= 0) return finish();
-        root.querySelector("#timer").textContent = clock(cur.secondsLeft);
-        if (cur.secondsLeft % 10 === 0) save();
-      }, 1000);
+        if (persist) save();
+      }, 250);
     }
   }
 
@@ -227,6 +251,7 @@
 
   function finish() {
     clearInterval(timer);
+    timerMark = null;
     const cur = current();
     const questions = cur.ids.map(id => byId.get(id));
     const at = Date.now();
@@ -269,7 +294,7 @@
     if (viewer.open) { viewer.close(); return true; }
     if (page === "home") return false;
     if (page === "question" && !confirm("그만 풀까요? 홈에서 이어서 풀 수 있습니다.")) return true;
-    if (page === "question") save();
+    if (page === "question") pauseAndSave();
     home();
     return true;
   };
@@ -283,11 +308,16 @@
     }
     const target = event.target.closest("[data-action]");
     if (!target) return;
+    if (page === "question" && current()?.mode === "exam") {
+      if (updateExamClock()) save();
+      if (!current().secondsLeft) return finish();
+    }
     const i = Number(target.dataset.index);
     switch (target.dataset.action) {
       case "back": window.appBack(); break;
       case "zoom": openFigures(target.closest("details") ?? target.closest(".question-card") ?? root); break;
       case "resume": resume(); break;
+      case "reload": window.location.reload(); break;
       case "choice": choose(i); break;
       case "prev": move(current().idx - 1); break;
       case "jump": move(i); break;
@@ -336,7 +366,26 @@
       root.querySelector('[data-action="next"]')?.click();
     }
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && page === "question") save(); });
+  function pauseAndSave() {
+    if (page !== "question") return;
+    updateExamClock();
+    timerMark = null;
+    save();
+  }
+
+  function resumeClock() {
+    if (page === "question" && current()?.mode === "exam" && !document.hidden && timerMark === null) {
+      if (!current().secondsLeft) finish();
+      else timerMark = performance.now();
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseAndSave();
+    else resumeClock();
+  });
+  window.addEventListener("pagehide", pauseAndSave);
+  window.addEventListener("pageshow", resumeClock);
 
   async function load() {
     for (const name of window.BANK_FILES ?? []) {
@@ -350,10 +399,6 @@
     }
     pool = Core.buildPool(banks);
     byId = new Map(pool.map(q => [q.id, q]));
-    if (current()) {
-      record.current = Core.restoreCurrent(current(), byId);
-      save();
-    }
     home();
   }
   load();

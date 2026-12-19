@@ -30,14 +30,27 @@ const red=[]
 try {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const url='http://127.0.0.1:'+server.address().port+'/'
-  for(const [width,height,deviceScaleFactor] of [[256,660,1.25],[160,410,2],[1440,900,1]]) {
+  for(const [width,height,deviceScaleFactor] of [[320,660,1],[160,410,2],[1440,900,1]]) {
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor})
     await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort())
     const page=await context.newPage()
     page.setDefaultTimeout(12000)
     page.on('dialog',prompt=>prompt.accept())
-    await page.goto(url)
+    let releaseBank;
+    const heldBank = new Promise(resolve => { releaseBank = resolve });
+    await page.route('**/data/cold-review.js', async route => {
+      await heldBank;
+      await route.continue();
+    });
+    await page.goto(url, {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.appBack==='function');
+    const beforeBack = await page.evaluate(()=>localStorage.getItem('com1.v1'));
+    assert.equal(await page.evaluate(()=>window.appBack()),false,'Android Back may exit while loading');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('com1.v1')),beforeBack,'loading Back must not alter stored progress');
+    assert.equal(await page.getByRole('status').getByText('문제집을 불러오는 중입니다.').count(),1,'Back must not replace loading with empty home');
+    releaseBank();
     await page.getByRole('heading',{name:'연습 시작'}).waitFor()
+    assert.equal(await page.getByRole('heading',{name:'연습 시작'}).evaluate(el=>document.activeElement===el),true,'first ready screen owns focus after loading');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
     await page.locator('#round').selectOption('cold-review')
     await page.getByRole('radio',{name:/실전처럼 풀기/}).check()

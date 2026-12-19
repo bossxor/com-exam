@@ -371,6 +371,8 @@
   }
 
   window.appBack = () => {
+    // Android Back can arrive before the first catalog has finished loading.
+    if (!page) return false;
     if (viewer.open) { viewer.close(); return true; }
     if (page === "home") return false;
     if (page === "question" && !confirm("그만 풀까요? 홈에서 이어서 풀 수 있습니다.")) return true;
